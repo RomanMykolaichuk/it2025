@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GIS + milsymbol demo</title>
+
+    <!-- Leaflet -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+    ></script>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: Arial, sans-serif;
+        background: #0f172a;
+        color: #e5e7eb;
+      }
+
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+
+      .topbar {
+        padding: 12px 16px;
+        background: #111827;
+        border-bottom: 1px solid #334155;
+      }
+
+      .topbar h1 {
+        margin: 0 0 6px;
+        font-size: 20px;
+      }
+
+      .topbar p {
+        margin: 0;
+        color: #cbd5e1;
+        font-size: 14px;
+      }
+
+      .content {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .sidebar {
+        width: 340px;
+        max-width: 100%;
+        background: #1e293b;
+        border-right: 1px solid #334155;
+        padding: 14px;
+        overflow-y: auto;
+      }
+
+      .map-wrap {
+        flex: 1;
+        min-width: 0;
+        position: relative;
+      }
+
+      #map {
+        width: 100%;
+        height: 100%;
+      }
+
+      .card {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+
+      .card h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        color: #f8fafc;
+      }
+
+      .card p,
+      .card li,
+      .card label {
+        font-size: 14px;
+        color: #cbd5e1;
+        line-height: 1.45;
+      }
+
+      .controls {
+        display: grid;
+        gap: 8px;
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 12px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+
+      button:hover {
+        background: #1d4ed8;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0;
+      }
+
+      .legend-color {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border: 1px solid #94a3b8;
+        flex: 0 0 18px;
+      }
+
+      .milsymbol-preview {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .symbol-box {
+        text-align: center;
+        width: 90px;
+        font-size: 12px;
+        color: #cbd5e1;
+      }
+
+      .symbol-box .icon {
+        background: white;
+        border-radius: 10px;
+        padding: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 74px;
+        min-width: 74px;
+      }
+
+      .leaflet-popup-content {
+        font-size: 14px;
+        line-height: 1.35;
+      }
+
+      .unit-popup-title {
+        font-weight: bold;
+        margin-bottom: 6px;
+      }
+
+      @media (max-width: 900px) {
+        .content {
+          flex-direction: column;
+        }
+
+        .sidebar {
+          width: 100%;
+          border-right: none;
+          border-bottom: 1px solid #334155;
+        }
+
+        .map-wrap {
+          min-height: 55vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="topbar">
+        <h1>Демонстрація GIS-нанесення інформації</h1>
+        <p>Leaflet + GeoJSON + військові умовні позначення через milsymbol</p>
+      </div>
+
+      <div class="content">
+        <aside class="sidebar">
+          <div class="card">
+            <h2>Що показано</h2>
+            <ul>
+              <li>базова карта OpenStreetMap;</li>
+              <li>точкові об’єкти;</li>
+              <li>маршрут руху;</li>
+              <li>район операції (полігон);</li>
+              <li>GeoJSON-шар;</li>
+              <li>військові символи через <code>milsymbol</code>.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h2>Керування шарами</h2>
+            <div class="controls">
+              <label
+                ><input type="checkbox" id="toggleUnits" checked /> Військові
+                символи</label
+              >
+              <label
+                ><input type="checkbox" id="toggleRoute" checked />
+                Маршрут</label
+              >
+              <label
+                ><input type="checkbox" id="toggleArea" checked /> Район</label
+              >
+              <label
+                ><input type="checkbox" id="toggleGeoJson" checked />
+                GeoJSON-об’єкти</label
+              >
+            </div>
+
+            <div class="btn-row">
+              <button id="btnKyiv">Фокус на район</button>
+              <button id="btnFitAll">Показати все</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Легенда</h2>
+            <div class="legend-item">
+              <span class="legend-color" style="background: #22c55e"></span>
+              <span>Маршрут / переміщення</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color" style="background: #60a5fa"></span>
+              <span>Точки інтересу</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color" style="background: #f59e0b"></span>
+              <span>Район операції</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Попередній перегляд milsymbol</h2>
+            <div class="milsymbol-preview" id="symbolPreview"></div>
+          </div>
+        </aside>
+
+        <main class="map-wrap">
+          <div id="map"></div>
+        </main>
+      </div>
+    </div>
+
+    <script type="module">
+      import * as ms from "https://cdn.jsdelivr.net/npm/milsymbol@3.0.4/+esm";
+
+      // ----------------------------
+      // 1. Ініціалізація карти
+      // ----------------------------
+      const map = L.map("map", {
+        zoomControl: true,
+      }).setView([50.45, 30.52], 11);
+
+      const osm = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap contributors",
+        },
+      ).addTo(map);
+
+      // ----------------------------
+      // 2. Групи шарів
+      // ----------------------------
+      const unitsLayer = L.layerGroup().addTo(map);
+      const routeLayer = L.layerGroup().addTo(map);
+      const areaLayer = L.layerGroup().addTo(map);
+      const geojsonLayer = L.layerGroup().addTo(map);
+
+      // ----------------------------
+      // 3. Допоміжна функція:
+      //    milsymbol -> Leaflet icon
+      // ----------------------------
+      function createMilSymbolIcon(sidc, options = {}) {
+        const symbol = new ms.Symbol(sidc, {
+          size: options.size || 40,
+          uniqueDesignation: options.uniqueDesignation || "",
+          higherFormation: options.higherFormation || "",
+          additionalInformation: options.additionalInformation || "",
+          staffComments: options.staffComments || "",
+          direction: options.direction,
+          outlineWidth: 4,
+          outlineColor: "#ffffff",
+        });
+
+        const anchor = symbol.getAnchor();
+        const width = symbol.getSize().width;
+        const height = symbol.getSize().height;
+
+        return L.divIcon({
+          className: "milsymbol-div-icon",
+          html: symbol.asSVG(),
+          iconSize: [width, height],
+          iconAnchor: [anchor.x, anchor.y],
+          popupAnchor: [0, -anchor.y + 10],
+        });
+      }
+
+      function addUnitMarker(lat, lng, sidc, name, details, options = {}) {
+        const marker = L.marker([lat, lng], {
+          icon: createMilSymbolIcon(sidc, options),
+        });
+
+        marker.bindPopup(`
+        <div class="unit-popup-title">${name}</div>
+        <div>${details}</div>
+      `);
+
+        marker.addTo(unitsLayer);
+        return marker;
+      }
+
+      // ----------------------------
+      // 4. Військові символи
+      //    SIDC взяті як демонстраційні
+      // ----------------------------
+      const units = [
+        {
+          lat: 50.454,
+          lng: 30.503,
+          sidc: "10031000171211000000",
+          name: "Механізований підрозділ",
+          details: "Умовне позначення дружнього підрозділу.",
+          options: {
+            size: 42,
+            uniqueDesignation: "A-1",
+            higherFormation: "BTN",
+            additionalInformation: "MECH",
+          },
+        },
+        {
+          lat: 50.445,
+          lng: 30.545,
+          sidc: "10031000141211000000",
+          name: "Піхотний підрозділ",
+          details: "Точка розташування піхотного елемента.",
+          options: {
+            size: 42,
+            uniqueDesignation: "B-2",
+            higherFormation: "COY",
+            additionalInformation: "INF",
+          },
+        },
+        {
+          lat: 50.468,
+          lng: 30.568,
+          sidc: "10032000001211000000",
+          name: "Пункт управління",
+          details: "Умовний командний пункт.",
+          options: {
+            size: 44,
+            uniqueDesignation: "CP",
+            additionalInformation: "HQ",
+          },
+        },
+      ];
+
+      const unitMarkers = units.map((u) =>
+        addUnitMarker(u.lat, u.lng, u.sidc, u.name, u.details, u.options),
+      );
+
+      // ----------------------------
+      // 5. Маршрут
+      // ----------------------------
+      const routeCoords = [
+        [50.437, 30.47],
+        [50.444, 30.495],
+        [50.451, 30.522],
+        [50.458, 30.548],
+        [50.466, 30.577],
+      ];
+
+      const route = L.polyline(routeCoords, {
+        color: "#22c55e",
+        weight: 4,
+        opacity: 0.9,
+      })
+        .bindPopup("Маршрут переміщення")
+        .addTo(routeLayer);
+
+      // Маркери початок/кінець
+      L.circleMarker(routeCoords[0], {
+        radius: 7,
+        color: "#ffffff",
+        fillColor: "#22c55e",
+        fillOpacity: 1,
+        weight: 2,
+      })
+        .bindPopup("Початкова точка")
+        .addTo(routeLayer);
+
+      L.circleMarker(routeCoords[routeCoords.length - 1], {
+        radius: 7,
+        color: "#ffffff",
+        fillColor: "#16a34a",
+        fillOpacity: 1,
+        weight: 2,
+      })
+        .bindPopup("Кінцева точка")
+        .addTo(routeLayer);
+
+      // ----------------------------
+      // 6. Район операції
+      // ----------------------------
+      const areaPolygon = L.polygon(
+        [
+          [50.472, 30.47],
+          [50.486, 30.52],
+          [50.47, 30.592],
+          [50.432, 30.575],
+          [50.425, 30.5],
+        ],
+        {
+          color: "#f59e0b",
+          fillColor: "#f59e0b",
+          fillOpacity: 0.22,
+          weight: 2,
+        },
+      )
+        .bindPopup("Умовний район операції")
+        .addTo(areaLayer);
+
+      // ----------------------------
+      // 7. GeoJSON шар
+      // ----------------------------
+      const demoGeoJson = {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: {
+              name: "Пункт спостереження",
+              type: "observation",
+            },
+            geometry: {
+              type: "Point",
+              coordinates: [30.515, 50.462],
+            },
+          },
+          {
+            type: "Feature",
+            properties: {
+              name: "Логістичний вузол",
+              type: "logistics",
+            },
+            geometry: {
+              type: "Point",
+              coordinates: [30.558, 50.438],
+            },
+          },
+          {
+            type: "Feature",
+            properties: {
+              name: "Сектор контролю",
+              type: "sector",
+            },
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [30.485, 50.43],
+                  [30.535, 50.43],
+                  [30.548, 50.452],
+                  [30.505, 50.465],
+                  [30.478, 50.448],
+                  [30.485, 50.43],
+                ],
+              ],
+            },
+          },
+        ],
+      };
+
+      const geojson = L.geoJSON(demoGeoJson, {
+        pointToLayer: function (feature, latlng) {
+          return L.circleMarker(latlng, {
+            radius: 8,
+            color: "#ffffff",
+            fillColor: "#60a5fa",
+            fillOpacity: 0.95,
+            weight: 2,
+          });
+        },
+        style: function (feature) {
+          return {
+            color: "#60a5fa",
+            fillColor: "#60a5fa",
+            fillOpacity: 0.18,
+            weight: 2,
+          };
+        },
+        onEachFeature: function (feature, layer) {
+          const props = feature.properties || {};
+          layer.bindPopup(`
+          <strong>${props.name || "Об'єкт"}</strong><br>
+          Тип: ${props.type || "невідомо"}
+        `);
+        },
+      }).addTo(geojsonLayer);
+
+      // ----------------------------
+      // 8. Контроль шарів
+      // ----------------------------
+      const baseMaps = {
+        OpenStreetMap: osm,
+      };
+
+      const overlayMaps = {
+        "Військові символи": unitsLayer,
+        Маршрут: routeLayer,
+        Район: areaLayer,
+        GeoJSON: geojsonLayer,
+      };
+
+      L.control.layers(baseMaps, overlayMaps, { collapsed: false }).addTo(map);
+
+      // ----------------------------
+      // 9. Кнопки / чекбокси
+      // ----------------------------
+      function toggleLayer(layer, checked) {
+        if (checked) {
+          map.addLayer(layer);
+        } else {
+          map.removeLayer(layer);
+        }
+      }
+
+      document.getElementById("toggleUnits").addEventListener("change", (e) => {
+        toggleLayer(unitsLayer, e.target.checked);
+      });
+
+      document.getElementById("toggleRoute").addEventListener("change", (e) => {
+        toggleLayer(routeLayer, e.target.checked);
+      });
+
+      document.getElementById("toggleArea").addEventListener("change", (e) => {
+        toggleLayer(areaLayer, e.target.checked);
+      });
+
+      document
+        .getElementById("toggleGeoJson")
+        .addEventListener("change", (e) => {
+          toggleLayer(geojsonLayer, e.target.checked);
+        });
+
+      document.getElementById("btnKyiv").addEventListener("click", () => {
+        map.flyTo([50.45, 30.52], 12);
+      });
+
+      document.getElementById("btnFitAll").addEventListener("click", () => {
+        const group = L.featureGroup([
+          ...unitMarkers,
+          route,
+          areaPolygon,
+          geojson,
+        ]);
+        map.fitBounds(group.getBounds().pad(0.15));
+      });
+
+      // ----------------------------
+      // 10. Попередній перегляд символів
+      // ----------------------------
+      const previewData = [
+        { sidc: "10031000171211000000", label: "MECH" },
+        { sidc: "10031000141211000000", label: "INF" },
+        { sidc: "10032000001211000000", label: "HQ" },
+      ];
+
+      const previewContainer = document.getElementById("symbolPreview");
+
+      previewData.forEach((item) => {
+        const sym = new ms.Symbol(item.sidc, {
+          size: 48,
+          outlineWidth: 4,
+          outlineColor: "#ffffff",
+          uniqueDesignation: item.label,
+        });
+
+        const box = document.createElement("div");
+        box.className = "symbol-box";
+        box.innerHTML = `
+        <div class="icon">${sym.asSVG()}</div>
+        <div style="margin-top:6px;">${item.label}</div>
+      `;
+        previewContainer.appendChild(box);
+      });
+
+      // ----------------------------
+      // 11. Встановити межі карти
+      // ----------------------------
+      setTimeout(() => {
+        const group = L.featureGroup([
+          ...unitMarkers,
+          route,
+          areaPolygon,
+          geojson,
+        ]);
+        map.fitBounds(group.getBounds().pad(0.15));
+      }, 200);
+    </script>
+  </body>
+</html>
